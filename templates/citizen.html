@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Emergency Alert System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0a0f;
+    --surface:   #111118;
+    --border:    #1e1e2e;
+    --text:      #e8e8f0;
+    --subtext:   #7070a0;
+    --red:       #ff3a3a;
+    --red-glow:  rgba(255,58,58,0.25);
+    --blue:      #2563eb;
+    --blue-glow: rgba(37,99,235,0.25);
+    --orange:    #f97316;
+    --orange-glow: rgba(249,115,22,0.25);
+    --green:     #22c55e;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px;
+    gap: 32px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+  }
+
+  .header .badge {
+    display: inline-block;
+    background: rgba(255,58,58,0.1);
+    border: 1px solid rgba(255,58,58,0.3);
+    color: var(--red);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 12px;
+  }
+
+  .header h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 900;
+    font-size: clamp(28px, 7vw, 44px);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    line-height: 1.1;
+  }
+
+  .header p {
+    font-size: 14px;
+    color: var(--subtext);
+    margin-top: 8px;
+    font-weight: 500;
+  }
+
+  /* Location status */
+  .location-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--subtext);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    transition: all 0.3s;
+  }
+
+  .location-status .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--subtext);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .location-status.acquiring .dot {
+    background: var(--orange);
+    animation: pulse-dot 1s ease-in-out infinite;
+  }
+  .location-status.acquired .dot { background: var(--green); }
+  .location-status.failed .dot   { background: var(--red); }
+
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+  }
+
+  /* Emergency buttons grid */
+  .buttons-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .emergency-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 28px 16px;
+    border-radius: 16px;
+    border: 2px solid transparent;
+    background: var(--surface);
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.3s, border-color 0.3s;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .emergency-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: inherit;
+  }
+
+  .emergency-btn:active { transform: scale(0.94); }
+
+  .emergency-btn .icon {
+    font-size: 36px;
+    line-height: 1;
+    z-index: 1;
+  }
+
+  .emergency-btn .label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    z-index: 1;
+  }
+
+  .emergency-btn .priority-tag {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 10px;
+    z-index: 1;
+  }
+
+  /* Medical */
+  .btn-medical {
+    border-color: rgba(37,99,235,0.3);
+    box-shadow: 0 0 30px rgba(37,99,235,0.08);
+  }
+  .btn-medical::before { background: var(--blue-glow); }
+  .btn-medical:hover { border-color: var(--blue); box-shadow: 0 0 40px var(--blue-glow); }
+  .btn-medical:hover::before { opacity: 1; }
+  .btn-medical .label { color: #93c5fd; }
+  .btn-medical .priority-tag { background: rgba(37,99,235,0.15); color: #93c5fd; }
+
+  /* Police */
+  .btn-police {
+    border-color: rgba(249,115,22,0.3);
+    box-shadow: 0 0 30px rgba(249,115,22,0.08);
+  }
+  .btn-police::before { background: var(--orange-glow); }
+  .btn-police:hover { border-color: var(--orange); box-shadow: 0 0 40px var(--orange-glow); }
+  .btn-police:hover::before { opacity: 1; }
+  .btn-police .label { color: #fdba74; }
+  .btn-police .priority-tag { background: rgba(249,115,22,0.15); color: #fdba74; }
+
+  /* Fire */
+  .btn-fire {
+    border-color: rgba(255,58,58,0.3);
+    box-shadow: 0 0 30px rgba(255,58,58,0.08);
+  }
+  .btn-fire::before { background: var(--red-glow); }
+  .btn-fire:hover { border-color: var(--red); box-shadow: 0 0 40px var(--red-glow); }
+  .btn-fire:hover::before { opacity: 1; }
+  .btn-fire .label { color: #fca5a5; }
+  .btn-fire .priority-tag { background: rgba(255,58,58,0.15); color: #fca5a5; }
+
+  /* Confirmation overlay */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .overlay.show { display: flex; animation: fadeIn 0.2s ease; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .confirm-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 32px;
+    text-align: center;
+    max-width: 340px;
+    width: 100%;
+    animation: slideUp 0.25s ease;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+  }
+
+  .confirm-card .success-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+  }
+
+  .confirm-card h2 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 800;
+    font-size: 24px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .confirm-card .alert-id {
+    font-family: monospace;
+    font-size: 13px;
+    color: var(--subtext);
+    background: rgba(255,255,255,0.05);
+    padding: 6px 12px;
+    border-radius: 6px;
+    margin: 12px 0;
+    display: inline-block;
+  }
+
+  .confirm-card p {
+    font-size: 14px;
+    color: var(--subtext);
+    line-height: 1.6;
+    margin-bottom: 24px;
+  }
+
+  .confirm-card .close-btn {
+    background: var(--green);
+    color: #000;
+    border: none;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 12px 32px;
+    border-radius: 10px;
+    cursor: pointer;
+    width: 100%;
+    transition: opacity 0.2s;
+  }
+  .confirm-card .close-btn:hover { opacity: 0.85; }
+
+  /* Error overlay */
+  .error-card { border-color: rgba(255,58,58,0.3); }
+  .error-card h2 { color: var(--red); }
+
+  /* Footer link */
+  .footer-link {
+    font-size: 13px;
+    color: var(--subtext);
+  }
+  .footer-link a {
+    color: var(--subtext);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+    transition: color 0.2s;
+  }
+  .footer-link a:hover { color: var(--text); }
+
+  /* Spinner */
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Disabled state */
+  .emergency-btn.sending {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="badge">🚨 Live System</div>
+    <h1>Emergency<br/>Alert System</h1>
+    <p>Tap once. Help is on the way.</p>
+  </div>
+
+  <div class="location-status acquiring" id="locationStatus">
+    <div class="dot"></div>
+    <span id="locationText">Acquiring your location…</span>
+  </div>
+
+  <div class="buttons-grid">
+
+    <button class="emergency-btn btn-medical" onclick="triggerAlert('Medical')" aria-label="Medical Emergency">
+      <span class="icon">🏥</span>
+      <span class="label">Medical</span>
+      <span class="priority-tag">High</span>
+    </button>
+
+    <button class="emergency-btn btn-police" onclick="triggerAlert('Police')" aria-label="Police Emergency">
+      <span class="icon">🚔</span>
+      <span class="label">Police</span>
+      <span class="priority-tag">Urgent</span>
+    </button>
+
+    <button class="emergency-btn btn-fire" onclick="triggerAlert('Fire')" aria-label="Fire Emergency">
+      <span class="icon">🔥</span>
+      <span class="label">Fire</span>
+      <span class="priority-tag">Critical</span>
+    </button>
+
+  </div>
+
+  <div class="footer-link">
+    Authority? <a href="/dashboard">Open Dashboard →</a>
+  </div>
+
+</div>
+
+<!-- Confirmation Overlay -->
+<div class="overlay" id="overlay">
+  <div class="confirm-card" id="confirmCard">
+    <!-- content injected by JS -->
+  </div>
+</div>
+
+<script>
+  let userLat = null;
+  let userLng = null;
+  let locationAcquired = false;
+
+  const locationStatus = document.getElementById('locationStatus');
+  const locationText   = document.getElementById('locationText');
+
+  function setLocationStatus(state, msg) {
+    locationStatus.className = 'location-status ' + state;
+    locationText.textContent  = msg;
+  }
+
+  // Attempt geolocation on load
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        userLat = pos.coords.latitude;
+        userLng = pos.coords.longitude;
+        locationAcquired = true;
+        setLocationStatus('acquired', `Location ready (${userLat.toFixed(4)}, ${userLng.toFixed(4)})`);
+      },
+      err => {
+        setLocationStatus('failed', 'Location unavailable – alert will still be sent');
+      },
+      { timeout: 8000, maximumAge: 60000 }
+    );
+  } else {
+    setLocationStatus('failed', 'Geolocation not supported by browser');
+  }
+
+  async function triggerAlert(type) {
+    // Disable all buttons
+    document.querySelectorAll('.emergency-btn').forEach(b => b.classList.add('sending'));
+
+    // Show sending overlay
+    showOverlay('sending', type);
+
+    try {
+      const res = await fetch('/api/alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, latitude: userLat, longitude: userLng })
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        showOverlay('success', type, data.alert_id, data.priority);
+      } else {
+        showOverlay('error', type);
+      }
+    } catch (e) {
+      showOverlay('error', type);
+    } finally {
+      document.querySelectorAll('.emergency-btn').forEach(b => b.classList.remove('sending'));
+    }
+  }
+
+  function showOverlay(state, type, alertId, priority) {
+    const overlay = document.getElementById('overlay');
+    const card    = document.getElementById('confirmCard');
+
+    let html = '';
+
+    if (state === 'sending') {
+      html = `
+        <div class="spinner"></div>
+        <h2>Sending Alert…</h2>
+        <p>Capturing location and transmitting your ${type} emergency alert.</p>
+      `;
+      card.className = 'confirm-card';
+    } else if (state === 'success') {
+      const icons = { Medical: '🏥', Police: '🚔', Fire: '🔥' };
+      html = `
+        <div class="success-icon">${icons[type] || '🚨'}</div>
+        <h2>${type} Alert Sent!</h2>
+        <div class="alert-id">Alert ID: #${alertId}</div>
+        <p>Your alert has been transmitted to authorities with <strong>${priority}</strong> priority.<br/>
+        Help is being dispatched to your location.</p>
+        <button class="close-btn" onclick="closeOverlay()">OK – I'm Safe</button>
+      `;
+      card.className = 'confirm-card';
+    } else {
+      html = `
+        <div class="success-icon">⚠️</div>
+        <h2>Transmission Failed</h2>
+        <p>Could not reach the server. Please call emergency services directly or try again.</p>
+        <button class="close-btn" onclick="closeOverlay()" style="background:#ef4444;">Try Again</button>
+      `;
+      card.className = 'confirm-card error-card';
+    }
+
+    card.innerHTML  = html;
+    overlay.classList.add('show');
+  }
+
+  function closeOverlay() {
+    document.getElementById('overlay').classList.remove('show');
+  }
+</script>
+</body>
+</html>

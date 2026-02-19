@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Authority Dashboard – Emergency Alert System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Barlow+Condensed:wght@600;700;900&family=Barlow:wght@400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:         #050508;
+    --surface:    #0d0d14;
+    --surface2:   #141420;
+    --border:     #1a1a28;
+    --text:       #e2e2f0;
+    --subtext:    #6060a0;
+    --accent:     #6366f1;
+    --red:        #ef4444;
+    --orange:     #f97316;
+    --blue:       #3b82f6;
+    --green:      #22c55e;
+    --yellow:     #eab308;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+  }
+
+  /* Scanline effect */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.05) 2px,
+      rgba(0,0,0,0.05) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Layout ── */
+  .app {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+  }
+
+  /* ── Topbar ── */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .topbar .logo {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 900;
+    font-size: 18px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--red);
+  }
+
+  .topbar .divider {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+  }
+
+  .topbar .title {
+    font-size: 14px;
+    color: var(--subtext);
+    font-weight: 500;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--green);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse-live 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-live {
+    0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.5); }
+    50%      { box-shadow: 0 0 0 5px rgba(34,197,94,0); }
+  }
+
+  .clock {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--subtext);
+  }
+
+  .citizen-link {
+    font-size: 12px;
+    color: var(--subtext);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    transition: all 0.2s;
+  }
+  .citizen-link:hover { color: var(--text); border-color: var(--accent); }
+
+  /* ── Main ── */
+  .main {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow-y: auto;
+  }
+
+  /* ── Stats ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.total::before   { background: var(--accent); }
+  .stat-card.received::before { background: var(--yellow); }
+  .stat-card.dispatched::before { background: var(--blue); }
+  .stat-card.resolved::before { background: var(--green); }
+
+  .stat-card .stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--subtext);
+  }
+
+  .stat-card .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .stat-card.total    .stat-value { color: var(--accent); }
+  .stat-card.received .stat-value { color: var(--yellow); }
+  .stat-card.dispatched .stat-value { color: var(--blue); }
+  .stat-card.resolved .stat-value { color: var(--green); }
+
+  /* ── Table section ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text);
+  }
+
+  .refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--subtext);
+    background: none;
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Barlow', sans-serif;
+  }
+  .refresh-btn:hover { color: var(--text); border-color: var(--accent); }
+
+  /* ── Table ── */
+  .table-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  thead tr {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--subtext);
+    padding: 12px 16px;
+    text-align: left;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+  td {
+    padding: 14px 16px;
+    font-size: 13px;
+    vertical-align: middle;
+  }
+
+  .td-id {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--subtext);
+  }
+
+  .type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .type-medical   { background: rgba(59,130,246,0.12); color: #93c5fd; border: 1px solid rgba(59,130,246,0.2); }
+  .type-police    { background: rgba(249,115,22,0.12); color: #fdba74; border: 1px solid rgba(249,115,22,0.2); }
+  .type-fire      { background: rgba(239,68,68,0.12);  color: #fca5a5; border: 1px solid rgba(239,68,68,0.2); }
+
+  .priority-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  .p-critical { background: rgba(239,68,68,0.15);  color: var(--red);    border: 1px solid rgba(239,68,68,0.3); }
+  .p-high     { background: rgba(59,130,246,0.15);  color: var(--blue);   border: 1px solid rgba(59,130,246,0.3); }
+  .p-urgent   { background: rgba(249,115,22,0.15);  color: var(--orange); border: 1px solid rgba(249,115,22,0.3); }
+
+  .location-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--subtext);
+  }
+
+  .timestamp {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--subtext);
+  }
+
+  /* Status selector */
+  .status-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    font-family: 'Barlow', sans-serif;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  .status-select:hover, .status-select:focus { border-color: var(--accent); }
+
+  .status-select.s-received   { border-left: 3px solid var(--yellow); }
+  .status-select.s-dispatched { border-left: 3px solid var(--blue); }
+  .status-select.s-resolved   { border-left: 3px solid var(--green); }
+
+  /* Empty state */
+  .empty-state {
+    padding: 48px;
+    text-align: center;
+    color: var(--subtext);
+  }
+
+  .empty-state .empty-icon { font-size: 32px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    color: var(--text);
+    font-size: 13px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    z-index: 1000;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-left-color: var(--red); }
+
+  /* New row flash */
+  @keyframes rowFlash {
+    0%   { background: rgba(99,102,241,0.15); }
+    100% { background: transparent; }
+  }
+  .new-row { animation: rowFlash 1.5s ease-out; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo">🚨 CEHS</div>
+      <div class="divider"></div>
+      <div class="title">Authority Command Dashboard</div>
+    </div>
+    <div class="topbar-right">
+      <div class="live-indicator">
+        <div class="live-dot"></div>
+        Live
+      </div>
+      <div class="clock" id="clock">--:--:--</div>
+      <a href="/" class="citizen-link">← Citizen Portal</a>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card total">
+        <div class="stat-label">Total Alerts</div>
+        <div class="stat-value" id="stat-total">0</div>
+      </div>
+      <div class="stat-card received">
+        <div class="stat-label">Received</div>
+        <div class="stat-value" id="stat-received">0</div>
+      </div>
+      <div class="stat-card dispatched">
+        <div class="stat-label">Dispatched</div>
+        <div class="stat-value" id="stat-dispatched">0</div>
+      </div>
+      <div class="stat-card resolved">
+        <div class="stat-label">Resolved</div>
+        <div class="stat-value" id="stat-resolved">0</div>
+      </div>
+    </div>
+
+    <!-- Alerts table -->
+    <div>
+      <div class="section-header">
+        <div class="section-title">Incoming Alerts</div>
+        <button class="refresh-btn" onclick="loadAlerts()">↻ Refresh</button>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Alert ID</th>
+              <th>Type</th>
+              <th>Priority</th>
+              <th>Location</th>
+              <th>Time</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="alertsBody">
+            <tr>
+              <td colspan="6">
+                <div class="empty-state">
+                  <div class="empty-icon">📡</div>
+                  <p>Loading alerts…</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Clock ──
+  function updateClock() {
+    document.getElementById('clock').textContent =
+      new Date().toLocaleTimeString('en-US', { hour12: false });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── State ──
+  let knownIds = new Set();
+
+  const typeConfig = {
+    Medical: { icon: '🏥', cls: 'type-medical' },
+    Police:  { icon: '🚔', cls: 'type-police' },
+    Fire:    { icon: '🔥', cls: 'type-fire' },
+  };
+
+  const priorityCls = {
+    Critical: 'p-critical',
+    High:     'p-high',
+    Urgent:   'p-urgent',
+  };
+
+  const statusCls = {
+    Received:   's-received',
+    Dispatched: 's-dispatched',
+    Resolved:   's-resolved',
+  };
+
+  // ── Load alerts ──
+  async function loadAlerts() {
+    try {
+      const [alertsRes, statsRes] = await Promise.all([
+        fetch('/api/alerts'),
+        fetch('/api/stats')
+      ]);
+      const alerts = await alertsRes.json();
+      const stats  = await statsRes.json();
+
+      // Update stats
+      document.getElementById('stat-total').textContent      = stats.total;
+      document.getElementById('stat-received').textContent   = stats.received;
+      document.getElementById('stat-dispatched').textContent = stats.dispatched;
+      document.getElementById('stat-resolved').textContent   = stats.resolved;
+
+      // Render table
+      const tbody = document.getElementById('alertsBody');
+
+      if (alerts.length === 0) {
+        tbody.innerHTML = `
+          <tr><td colspan="6">
+            <div class="empty-state">
+              <div class="empty-icon">📡</div>
+              <p>No alerts yet. Waiting for incoming emergencies…</p>
+            </div>
+          </td></tr>`;
+        return;
+      }
+
+      const newIds = new Set(alerts.map(a => a.id));
+      const hasNew = [...newIds].some(id => !knownIds.has(id)) && knownIds.size > 0;
+
+      tbody.innerHTML = alerts.map(alert => {
+        const tc       = typeConfig[alert.type] || { icon: '❓', cls: '' };
+        const pc       = priorityCls[alert.priority] || '';
+        const sc       = statusCls[alert.status] || '';
+        const isNew    = !knownIds.has(alert.id) && knownIds.size > 0;
+        const locText  = alert.latitude
+          ? `${parseFloat(alert.latitude).toFixed(4)}, ${parseFloat(alert.longitude).toFixed(4)}`
+          : 'Location unavailable';
+
+        return `
+          <tr class="${isNew ? 'new-row' : ''}">
+            <td class="td-id">#${alert.id}</td>
+            <td>
+              <span class="type-badge ${tc.cls}">
+                ${tc.icon} ${alert.type}
+              </span>
+            </td>
+            <td>
+              <span class="priority-badge ${pc}">${alert.priority}</span>
+            </td>
+            <td><span class="location-text">${locText}</span></td>
+            <td><span class="timestamp">${alert.timestamp}</span></td>
+            <td>
+              <select class="status-select ${sc}"
+                      onchange="updateStatus('${alert.id}', this)"
+                      data-id="${alert.id}">
+                <option value="Received"   ${alert.status === 'Received'   ? 'selected' : ''}>● Received</option>
+                <option value="Dispatched" ${alert.status === 'Dispatched' ? 'selected' : ''}>● Dispatched</option>
+                <option value="Resolved"   ${alert.status === 'Resolved'   ? 'selected' : ''}>● Resolved</option>
+              </select>
+            </td>
+          </tr>`;
+      }).join('');
+
+      if (hasNew) showToast('New alert received!');
+      knownIds = newIds;
+
+    } catch (err) {
+      console.error('Failed to load alerts:', err);
+    }
+  }
+
+  // ── Update status ──
+  async function updateStatus(alertId, selectEl) {
+    const newStatus = selectEl.value;
+
+    // Update border color immediately
+    selectEl.className = 'status-select ' + (statusCls[newStatus] || '');
+
+    try {
+      const res = await fetch(`/api/alert/${alertId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Alert #${alertId} → ${newStatus}`);
+        // Reload stats
+        const statsRes = await fetch('/api/stats');
+        const stats    = await statsRes.json();
+        document.getElementById('stat-total').textContent      = stats.total;
+        document.getElementById('stat-received').textContent   = stats.received;
+        document.getElementById('stat-dispatched').textContent = stats.dispatched;
+        document.getElementById('stat-resolved').textContent   = stats.resolved;
+      }
+    } catch (err) {
+      showToast('Failed to update status', true);
+    }
+  }
+
+  // ── Toast ──
+  let toastTimer;
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className   = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  // ── Auto-refresh every 5 seconds ──
+  loadAlerts();
+  setInterval(loadAlerts, 5000);
+</script>
+</body>
+</html>
